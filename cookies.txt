@@ -1,0 +1,5 @@
+GEMINI_SECURE_1PSID
+place_key_here
+
+GEMINI_SECURE_1PSIDTS
+place_key_here
