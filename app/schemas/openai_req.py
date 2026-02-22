@@ -19,6 +19,7 @@ class ChatCompletionRequest(BaseModel):
     frequency_penalty: Optional[float] = 0.0
     user: Optional[str] = None
     chat_id: Optional[str] = None
+    chat_metadata: Optional[List[Optional[str]]] = None
 
 class CompletionRequest(BaseModel):
     model: str

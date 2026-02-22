@@ -24,6 +24,7 @@ class ChatCompletionResponse(BaseModel):
     choices: List[Choice]
     usage: Usage
     chat_id: Optional[str] = None
+    chat_metadata: Optional[List[Optional[str]]] = None
 
 class CompletionChoice(BaseModel):
     text: str

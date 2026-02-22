@@ -1,15 +1,18 @@
 import json
 import structlog
-from typing import AsyncGenerator, Optional
+from typing import AsyncGenerator, Optional, Any, List
 from gemini_webapi import ModelOutput
 from app.utils.ids import gen_id, gen_timestamp
+from app.utils.sessions import session_manager
 
 logger = structlog.get_logger(__name__)
 
 async def to_sse_lines(
     gen: AsyncGenerator[ModelOutput, None],
     model_name: str,
-    chat_id: Optional[str] = None
+    chat_id: Optional[str] = None,
+    chat_session: Any = None,
+    chat_metadata: Optional[List[Optional[str]]] = None
 ) -> AsyncGenerator[str, None]:
     """
     Consumes a Gemini ModelOutput generator and yields OpenAI-compatible SSE data lines.
@@ -38,7 +41,8 @@ async def to_sse_lines(
                 "object": "chat.completion.chunk",
                 "created": created,
                 "model": model_name,
-                "chat_id": chat_id or getattr(chunk, "cid", None),
+                "chat_id": chat_id or (chunk.metadata[0] if getattr(chunk, "metadata", None) and len(chunk.metadata) > 0 else None),
+                "chat_metadata": chat_metadata or getattr(chunk, "metadata", None),
                 "choices": [{
                     "index": 0,
                     "delta": delta,
@@ -54,13 +58,16 @@ async def to_sse_lines(
             "created": created,
             "model": model_name,
             "chat_id": chat_id,
+            "chat_metadata": chat_metadata,
             "choices": [{
                 "index": 0,
                 "delta": {},
                 "finish_reason": "stop"
             }]
         }
-        yield f"data: {json.dumps(final_data)}\n\n"
+        if chat_session and getattr(chat_session, "cid", None):
+            session_manager.save_session(chat_session.cid, chat_session.metadata)
+
         yield "data: [DONE]\n\n"
 
     except Exception as e:

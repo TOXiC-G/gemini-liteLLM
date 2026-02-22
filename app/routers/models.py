@@ -9,10 +9,9 @@ async def list_models():
     Returns a static list of supported models in OpenAI format.
     """
     models = [
+        {"id": "unspecified", "object": "model", "created": 0, "owned_by": "google"},
         {"id": "gemini-3.0-pro", "object": "model", "created": 0, "owned_by": "google"},
         {"id": "gemini-3.0-flash", "object": "model", "created": 0, "owned_by": "google"},
         {"id": "gemini-3.0-flash-thinking", "object": "model", "created": 0, "owned_by": "google"},
-        {"id": "gemini-pro", "object": "model", "created": 0, "owned_by": "google"},
-        {"id": "gemini-flash", "object": "model", "created": 0, "owned_by": "google"},
     ]
     return {"object": "list", "data": models}

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 import structlog
 from app.providers.gemini_provider import gemini_provider
+from app.utils.sessions import session_manager
 from app.middleware.auth import verify_api_key
 
 logger = structlog.get_logger(__name__)
@@ -12,6 +13,7 @@ async def delete_chat(chat_id: str):
     logger.info("delete_chat_request", chat_id=chat_id)
     try:
         await gemini_provider.client.delete_chat(chat_id)
+        session_manager.delete_session(chat_id)
         return {"status": "success", "message": f"Chat {chat_id} deleted."}
     except Exception as e:
         logger.error("delete_chat_failed", chat_id=chat_id, error=str(e))

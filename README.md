@@ -50,13 +50,22 @@ The server will start at `http://localhost:8000`.
 
 ---
 
+### 🤖 Available Models
+The following models are supported (as of November 20, 2025):
+- `unspecified`: Default Gemini model.
+- `gemini-3.0-pro`: Latest pro model.
+- `gemini-3.0-flash`: Latest performance-optimized model.
+- `gemini-3.0-flash-thinking`: High-reasoning model (includes `reasoning_content`).
+
+---
+
 ## 🛠️ Advanced Usage
 
 ### Vision (Multi-modal)
 Send images just like you would with GPT-4o:
 ```json
  {
-  "model": "gemini-flash",
+  "model": "gemini-3.0-flash",
   "messages": [
     {
       "role": "user",
@@ -79,13 +88,28 @@ Use `gemini-3.0-flash-thinking` to get deep reasoning:
 ```
 The response will include a `reasoning_content` field with the model's inner monologue.
 
-### Stateful Multi-turn
-The proxy returns a `chat_id` in every response. To continue a thread, pass it back:
+### 🔄 Multi-turn Conversations
+The proxy supports two ways to maintain conversation state. **Both provide genuine multi-turn continuity** by initializing a `ChatSession` inside Gemini.
+
+#### Option A: Server-Side Persistence (`chat_id`)
+*   **Best for**: Simple integration, single-server setups.
+*   The proxy saves the internal Gemini state to a local JSON file linked to your ID.
 ```json
 {
-  "model": "gemini-flash",
-  "chat_id": "previous_conversation_id",
+  "model": "gemini-3.0-flash",
+  "chat_id": "my-shared-session-123",
   "messages": [{"role": "user", "content": "What did I just ask you?"}]
+}
+```
+
+#### Option B: Stateless Client-Managed (`chat_metadata`)
+*   **Best for**: Production, load-balanced environments, privacy.
+*   The client captures the `chat_metadata` list from the response and sends it back. The proxy remains stateless; no data is saved on the server.
+```json
+{
+  "model": "gemini-3.0-flash",
+  "chat_metadata": ["c_d805234dd91c23e8", "r_27f97534d4d7edca", ...],
+  "messages": [{"role": "user", "content": "What's my name again?"}]
 }
 ```
 

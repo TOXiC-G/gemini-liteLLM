@@ -9,6 +9,7 @@ from app.translation.request_translator import translate_chat_request
 from app.translation.response_translator import translate_chat_response
 from app.translation.stream_translator import to_sse_lines
 from app.middleware.auth import verify_api_key
+from app.utils.sessions import session_manager
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/v1", dependencies=[Depends(verify_api_key)])
@@ -37,23 +38,23 @@ async def chat_completions(request: ChatCompletionRequest, background_tasks: Bac
     try:
         if request.stream:
             # Streaming path
-            if request.chat_id:
-                # Use ChatSession for stateful continuation - only send the LATEST message
-                chat = gemini_provider.client.start_chat(chat_id=request.chat_id)
+            if request.chat_id or request.chat_metadata:
+                # Load metadata if exists, but prioritize request.chat_metadata
+                metadata = request.chat_metadata or session_manager.load_session(request.chat_id)
+                chat = gemini_provider.client.start_chat(metadata=metadata, cid=request.chat_id, model=model)
                 gen = chat.send_message_stream(
                     last_message, 
                     files=file_paths if file_paths else None
                 )
             else:
-                # Stateless single-turn (or first turn) - send full history
-                gen = gemini_provider.client.generate_content_stream(
+                chat = gemini_provider.client.start_chat(model=model)
+                gen = chat.send_message_stream(
                     full_history, 
-                    model=model, 
                     files=file_paths if file_paths else None
                 )
                 
             return StreamingResponse(
-                to_sse_lines(gen, request.model, chat_id=request.chat_id),
+                to_sse_lines(gen, request.model, chat_id=request.chat_id, chat_session=chat, chat_metadata=request.chat_metadata),
                 media_type="text/event-stream",
                 headers={
                     "Cache-Control": "no-cache",
@@ -63,24 +64,30 @@ async def chat_completions(request: ChatCompletionRequest, background_tasks: Bac
             )
 
         # Non-streaming path
-        if request.chat_id:
-            chat = gemini_provider.client.start_chat(chat_id=request.chat_id)
+        if request.chat_id or request.chat_metadata:
+            metadata = request.chat_metadata or session_manager.load_session(request.chat_id)
+            chat = gemini_provider.client.start_chat(metadata=metadata, cid=request.chat_id, model=model)
             output = await chat.send_message(
                 last_message, 
                 files=file_paths if file_paths else None
             )
+            # Save metadata after turn
+            session_manager.save_session(chat.cid, chat.metadata)
         else:
-            output = await gemini_provider.client.generate_content(
+            chat = gemini_provider.client.start_chat(model=model)
+            output = await chat.send_message(
                 full_history, 
-                model=model, 
                 files=file_paths if file_paths else None
             )
+            # Save metadata after turn
+            session_manager.save_session(chat.cid, chat.metadata)
             
         return translate_chat_response(
             output, 
             request.model, 
-            full_history if not request.chat_id else last_message,
-            chat_id=request.chat_id
+            full_history if not (request.chat_id or request.chat_metadata) else last_message,
+            chat_id=request.chat_id,
+            chat_metadata=request.chat_metadata
         )
         
     except Exception as e:

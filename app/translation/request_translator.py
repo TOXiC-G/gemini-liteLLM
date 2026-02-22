@@ -9,11 +9,10 @@ from gemini_webapi.constants import Model
 
 # Mapping OpenAI-style model names to gemini-webapi constants
 MODEL_MAP = {
+    "unspecified": Model.UNSPECIFIED,
     "gemini-3.0-pro": Model.G_3_0_PRO,
     "gemini-3.0-flash": Model.G_3_0_FLASH,
     "gemini-3.0-flash-thinking": Model.G_3_0_FLASH_THINKING,
-    "gemini-pro": Model.G_3_0_PRO,
-    "gemini-flash": Model.G_3_0_FLASH,
 }
 
 async def translate_chat_request(request: ChatCompletionRequest) -> Tuple[str, str, Any, List[str]]:
